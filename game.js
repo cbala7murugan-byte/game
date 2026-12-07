@@ -6,6 +6,13 @@
   const frame = document.querySelector(".game-frame");
   const objective = document.getElementById("objective");
   const gateCount = document.getElementById("gate-count");
+  const trackerLabel = document.getElementById("tracker-label");
+  const gateDots = document.querySelector(".gate-dots");
+  const phaseTitle = document.getElementById("phase-title");
+  const completeEyebrow = document.getElementById("complete-eyebrow");
+  const completeTitle = document.getElementById("complete-title");
+  const completeCopy = document.getElementById("complete-copy");
+  const restartButton = document.getElementById("restart");
   const depthReadout = document.getElementById("depth");
   const logline = document.getElementById("logline");
   const scanLabel = document.getElementById("scan-label");
@@ -17,6 +24,7 @@
   const WORLD_WIDTH = 2180;
   const GATES = [510, 900, 1290];
   const DOCK_X = 1770;
+  const FLOODGATE_X = 940;
   const secrets = [
     { x: 360, yRatio: 0.32, icon: "✦", label: "HARBOR BEACON" },
     { x: 745, yRatio: 0.68, icon: "◈", label: "TRAINING MARKER" },
@@ -34,21 +42,57 @@
   let cameraX = 0;
   let dockTimer = 0;
   let finished = false;
+  let phase = 1;
   let gateProgress = 0;
   let scanAngle = 0;
+  let scopeLift = 0;
+  let readTimer = 0;
 
   function reset() {
+    phase = 1;
     player = { x: 110, y: height * 0.5, vx: 0, vy: 0 };
     cameraX = 0;
     dockTimer = 0;
     finished = false;
     gateProgress = 0;
     scanAngle = 0;
+    scopeLift = 0;
+    readTimer = 0;
     completeCard.hidden = true;
+    phaseTitle.textContent = "First Dive";
     objective.textContent = "Swim through the three training gates.";
+    trackerLabel.textContent = "GATES";
+    gateDots.hidden = false;
     gateCount.textContent = "0 / 3";
+    document.querySelector(".gate-tracker").setAttribute("aria-label", "Training gate progress");
     logline.textContent = "Training beacon online. Take it slow, skipper.";
     document.querySelectorAll(".gate-dots i").forEach((dot) => dot.classList.remove("passed"));
+    restartButton.innerHTML = "NEXT PHASE <span>↗</span>";
+    keys.clear();
+    touchKeys.clear();
+    hideToast();
+  }
+
+  function startSecondPhase() {
+    phase = 2;
+    player = { x: 110, y: height * 0.5, vx: 0, vy: 0 };
+    cameraX = 0;
+    dockTimer = 0;
+    finished = false;
+    gateProgress = 0;
+    scanAngle = 0;
+    scopeLift = 0;
+    readTimer = 0;
+    completeCard.hidden = true;
+    phaseTitle.textContent = "An Eye Above";
+    objective.textContent = "Reach the floodgate. Hold Space + ↑ to raise the periscope, then aim through the gap.";
+    trackerLabel.textContent = "FLOODGATE";
+    gateDots.hidden = true;
+    gateCount.textContent = "CLOSED";
+    document.querySelector(".gate-tracker").setAttribute("aria-label", "Floodgate status");
+    logline.textContent = "A sealed floodgate blocks the channel. Look for a way to see through.";
+    keys.clear();
+    touchKeys.clear();
     hideToast();
   }
 
@@ -87,6 +131,15 @@
     return [270, 1030, 1510].some((x) => Math.abs(player.x - x) < 92);
   }
 
+  function isSymbolInView() {
+    return phase === 2
+      && player.x > FLOODGATE_X - 220
+      && Math.abs(player.y - height * 0.5) < 75
+      && isDown("Space")
+      && scopeLift >= 0.95
+      && Math.abs(differenceBetweenAngles(scanAngle, 0)) < 0.2;
+  }
+
   function update(dt) {
     elapsed += dt;
     if (toastTimer > 0) {
@@ -105,20 +158,31 @@
     if (scanning) {
       if (left) scanAngle -= 1.35 * dt;
       if (right) scanAngle += 1.35 * dt;
+      if (up) scopeLift = Math.min(1, scopeLift + 0.9 * dt);
+      if (down) scopeLift = Math.max(0, scopeLift - 0.9 * dt);
       if (!inShelter()) {
         player.vx += Math.sin(elapsed * 1.4 + player.y * 0.008) * 0.018;
         player.vy += Math.cos(elapsed * 1.15 + player.x * 0.004) * 0.012;
       }
-      scanLabel.textContent = inShelter()
-        ? "PERISCOPE · SHELTERED POCKET"
-        : "PERISCOPE · ENGINE PAUSED · ← / → TURN";
+      if (phase === 2) {
+        scanLabel.textContent = scopeLift >= 0.95
+          ? "SCOPE RAISED · ← / → AIM"
+          : "HOLD SPACE + ↑ TO RAISE";
+      } else {
+        scanLabel.textContent = inShelter()
+          ? "PERISCOPE · SHELTERED POCKET"
+          : "PERISCOPE · ENGINE PAUSED · ← / → TURN";
+      }
     } else {
-      scanLabel.textContent = "PERISCOPE · HOLD SPACE";
+      scanLabel.textContent = phase === 2
+        ? "PERISCOPE · HOLD SPACE + ↑"
+        : "PERISCOPE · HOLD SPACE";
       if (left) player.vx -= 0.23;
       if (right) player.vx += 0.23;
       if (up) player.vy -= 0.21;
       if (down) player.vy += 0.21;
       scanAngle += differenceBetweenAngles(0, scanAngle) * Math.min(1, dt * 2.5);
+      scopeLift = Math.max(0, scopeLift - dt * 1.5);
     }
 
     const maxSpeed = scanning ? 2.3 : 3.15;
@@ -134,51 +198,91 @@
     player.x = Math.max(54, Math.min(WORLD_WIDTH - 60, player.x));
     player.y = Math.max(72, Math.min(height - 92, player.y));
 
-    const gate = GATES[gateProgress];
-    if (gate && previousX <= gate && player.x > gate) {
-      const gateCenter = height * 0.5;
-      if (Math.abs(player.y - gateCenter) <= 103) {
-        gateProgress += 1;
-        document.getElementById(`gate-${gateProgress}`).classList.add("passed");
-        gateCount.textContent = `${gateProgress} / 3`;
-        showToast(`Gate ${gateProgress} cleared.`);
-        if (gateProgress === GATES.length) {
-          objective.textContent = "All gates clear. Stop inside the painted docking outline.";
-          logline.textContent = "Three gates passed. Find the glowing harbor dock ahead.";
+    if (phase === 1) {
+      const gate = GATES[gateProgress];
+      if (gate && previousX <= gate && player.x > gate) {
+        const gateCenter = height * 0.5;
+        if (Math.abs(player.y - gateCenter) <= 103) {
+          gateProgress += 1;
+          document.getElementById(`gate-${gateProgress}`).classList.add("passed");
+          gateCount.textContent = `${gateProgress} / 3`;
+          showToast(`Gate ${gateProgress} cleared.`);
+          if (gateProgress === GATES.length) {
+            objective.textContent = "All gates clear. Stop inside the painted docking outline.";
+            logline.textContent = "Three gates passed. Find the glowing harbor dock ahead.";
+          }
+        } else {
+          player.x = gate - 27;
+          player.vx = 0;
+          showToast("Line up with the wide opening.");
         }
+      }
+
+      const dockCenterY = height * 0.5;
+      const atDock = gateProgress === GATES.length
+        && player.x > DOCK_X - 66
+        && player.x < DOCK_X + 66
+        && Math.abs(player.y - dockCenterY) < 54;
+      const speed = Math.hypot(player.vx, player.vy);
+      if (atDock && speed < 0.2) {
+        dockTimer += dt;
+        logline.textContent = "Docking outline reached. Hold steady…";
+        if (dockTimer >= 1.15) completeLevel();
       } else {
-        player.x = gate - 27;
-        player.vx = 0;
-        showToast("Line up with the wide opening.");
+        dockTimer = 0;
+      }
+    } else {
+      const floodgateLimit = FLOODGATE_X - 42;
+      if (player.x > floodgateLimit) {
+        player.x = floodgateLimit;
+        if (player.vx > 0) player.vx = 0;
+      }
+
+      const nearFloodgate = player.x > FLOODGATE_X - 220
+        && Math.abs(player.y - height * 0.5) < 75;
+      const aligned = isSymbolInView();
+      if (aligned) {
+        readTimer += dt;
+        objective.textContent = "Hold your view steady to read the mark.";
+        logline.textContent = "A shape is coming into focus beyond the gate…";
+        gateCount.textContent = `${Math.min(99, Math.floor(readTimer * 100))}%`;
+        if (readTimer >= 1) completeLevel();
+      } else {
+        readTimer = 0;
+        if (nearFloodgate) {
+          objective.textContent = "At the floodgate. Hold Space + ↑ to raise the periscope, then aim through the gap.";
+          logline.textContent = "Keep the hull back. The periscope can reach the opening.";
+          gateCount.textContent = "CLOSED";
+        }
       }
     }
 
     cameraX += (Math.max(0, Math.min(WORLD_WIDTH - width, player.x - width * 0.36)) - cameraX)
       * Math.min(1, dt * 4);
 
-    const dockCenterY = height * 0.5;
-    const atDock = gateProgress === GATES.length
-      && player.x > DOCK_X - 66
-      && player.x < DOCK_X + 66
-      && Math.abs(player.y - dockCenterY) < 54;
-    const speed = Math.hypot(player.vx, player.vy);
-    if (atDock && speed < 0.2) {
-      dockTimer += dt;
-      logline.textContent = "Docking outline reached. Hold steady…";
-      if (dockTimer >= 1.15) completeLevel();
-    } else {
-      dockTimer = 0;
-    }
-
     depthReadout.textContent = `${Math.round(42 + (player.y / height - 0.5) * 11)} m`;
   }
 
   function completeLevel() {
     finished = true;
-    objective.textContent = "First dive complete.";
-    logline.textContent = "Docking secure. The harbor is quiet, for now.";
+    if (phase === 1) {
+      objective.textContent = "First dive complete.";
+      logline.textContent = "Docking secure. The harbor is quiet, for now.";
+      completeEyebrow.textContent = "PHASE 01 COMPLETE";
+      completeTitle.textContent = "Harbor, we read you.";
+      completeCopy.textContent = "Three gates cleared. Your first docking is logged.";
+      restartButton.innerHTML = "NEXT PHASE <span>↗</span>";
+    } else {
+      objective.textContent = "Symbol logged. The floodgate remains sealed.";
+      logline.textContent = "The mark is in your notebook. Something lies beyond the gate.";
+      completeEyebrow.textContent = "PHASE 02 COMPLETE";
+      completeTitle.textContent = "A mark in the dark.";
+      completeCopy.textContent = "You read the symbol through the floodgate gap.";
+      gateCount.textContent = "◈ LOGGED";
+      restartButton.innerHTML = "REPLAY PHASE <span>↻</span>";
+    }
     completeCard.hidden = false;
-    scanLabel.textContent = "DOCKING COMPLETE";
+    scanLabel.textContent = phase === 1 ? "DOCKING COMPLETE" : "SYMBOL ◈ LOGGED";
   }
 
   function drawBackground() {
@@ -303,6 +407,7 @@
   }
 
   function drawShelters() {
+    if (phase === 2) return;
     for (const x of [270, 1030, 1510]) {
       const sx = x - cameraX;
       if (sx < -80 || sx > width + 80) continue;
@@ -352,6 +457,57 @@
     ctx.font = "9px 'DM Mono', monospace";
     ctx.textAlign = "center";
     ctx.fillText(`0${index + 1}`, sx, center - gap - 25);
+    ctx.restore();
+  }
+
+  function drawFloodgate() {
+    const sx = FLOODGATE_X - cameraX;
+    if (sx < -60 || sx > width + 60) return;
+    const center = height * 0.5;
+    const gapCenter = center - 66;
+    const gapHalf = 24;
+    const top = 45;
+    const bottom = height - 50;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(2, 15, 24, .58)";
+    ctx.fillRect(sx - 19, top, 38, gapCenter - gapHalf - top);
+    ctx.fillRect(sx - 19, gapCenter + gapHalf, 38, bottom - gapCenter - gapHalf);
+
+    const steel = ctx.createLinearGradient(sx - 15, 0, sx + 15, 0);
+    steel.addColorStop(0, "#354f5d");
+    steel.addColorStop(0.45, "#82969a");
+    steel.addColorStop(0.55, "#506b76");
+    steel.addColorStop(1, "#263e4c");
+    ctx.fillStyle = steel;
+    ctx.fillRect(sx - 13, top, 26, gapCenter - gapHalf - top);
+    ctx.fillRect(sx - 13, gapCenter + gapHalf, 26, bottom - gapCenter - gapHalf);
+
+    ctx.fillStyle = "#183442";
+    ctx.fillRect(sx - 7, top + 8, 3, Math.max(0, gapCenter - gapHalf - top - 16));
+    ctx.fillRect(sx + 4, gapCenter + gapHalf + 8, 3, Math.max(0, bottom - gapCenter - gapHalf - 16));
+    ctx.fillStyle = "#a9b5a2";
+    ctx.fillRect(sx - 22, gapCenter - gapHalf - 5, 44, 5);
+    ctx.fillRect(sx - 22, gapCenter + gapHalf, 44, 5);
+
+    ctx.fillStyle = "rgba(228, 185, 113, .75)";
+    for (let i = 0; i < 5; i += 1) {
+      ctx.fillRect(sx - 11 + (i % 2) * 11, top + 24 + i * 36, 5, 13);
+      ctx.fillRect(sx + 5 - (i % 2) * 11, gapCenter + gapHalf + 30 + i * 36, 5, 13);
+    }
+
+    ctx.fillStyle = "#e9b46b";
+    ctx.shadowColor = "#e9b46b";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(sx, gapCenter - gapHalf - 13, 3, 0, Math.PI * 2);
+    ctx.arc(sx, gapCenter + gapHalf + 13, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(219, 231, 220, .7)";
+    ctx.font = "8px 'DM Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("FLOODGATE · SEALED", sx, gapCenter - gapHalf - 24);
     ctx.restore();
   }
 
@@ -459,6 +615,16 @@
     ctx.arc(30, 1, 2.5, 0, Math.PI * 2);
     ctx.fill();
 
+    if (scopeLift > 0.02) {
+      const scopeHeight = scopeLift * 50;
+      ctx.fillStyle = "#769c9f";
+      ctx.fillRect(7, -20 - scopeHeight, 4, scopeHeight);
+      ctx.fillStyle = "#b4d2c8";
+      ctx.fillRect(5, -23 - scopeHeight, 8, 4);
+      ctx.fillStyle = "#75e0d1";
+      ctx.fillRect(7, -22 - scopeHeight, 4, 2);
+    }
+
     ctx.fillStyle = "rgba(155, 228, 230, .7)";
     for (let i = 0; i < 3; i += 1) {
       const bx = -37 - ((elapsed * 17 + i * 13) % 25);
@@ -472,8 +638,25 @@
 
   function drawPeriscope() {
     const lensX = Math.max(150, Math.min(width - 150, player.x - cameraX + Math.cos(scanAngle) * 230));
-    const lensY = Math.max(160, Math.min(height - 125, player.y + Math.sin(scanAngle) * 145));
+    const lensY = Math.max(160, Math.min(height - 125, player.y - scopeLift * 68 + Math.sin(scanAngle) * 145));
     const radius = Math.min(135, height * 0.24);
+
+    if (phase === 2 && scopeLift > 0.3) {
+      const gateScreenX = FLOODGATE_X - cameraX;
+      const gapY = height * 0.5 - 66;
+      ctx.save();
+      ctx.strokeStyle = "rgba(110, 233, 217, .58)";
+      ctx.shadowColor = "#6ee9d9";
+      ctx.shadowBlur = 8;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(player.x - cameraX + 11, player.y - 20 - scopeLift * 50);
+      ctx.lineTo(gateScreenX, gapY);
+      ctx.lineTo(gateScreenX + 138, gapY);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.beginPath();
@@ -505,6 +688,7 @@
     }
 
     for (const secret of secrets) {
+      if (phase === 2) break;
       const worldY = height * secret.yRatio;
       const dx = secret.x - player.x;
       const dy = worldY - player.y;
@@ -523,6 +707,19 @@
       ctx.fillStyle = "rgba(190, 246, 232, .85)";
       ctx.font = "7px 'DM Mono', monospace";
       ctx.fillText(secret.label, px, py + 13);
+    }
+
+    if (isSymbolInView()) {
+      ctx.fillStyle = "#cffff0";
+      ctx.shadowColor = "#74ffe0";
+      ctx.shadowBlur = 18;
+      ctx.font = "34px serif";
+      ctx.textAlign = "center";
+      ctx.fillText("◈", lensX + 28, lensY + 10);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(200, 247, 232, .92)";
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.fillText("MARK: ◈", lensX + 28, lensY + 29);
     }
 
     ctx.restore();
@@ -546,8 +743,12 @@
     ctx.clearRect(0, 0, width, height);
     drawBackground();
     drawShelters();
-    GATES.forEach((gate, index) => drawGate(gate, index));
-    drawDock();
+    if (phase === 1) {
+      GATES.forEach((gate, index) => drawGate(gate, index));
+      drawDock();
+    } else {
+      drawFloodgate();
+    }
     if (isDown("Space") && !finished) drawPeriscope();
     drawSubmarine();
   }
@@ -562,6 +763,10 @@
 
   function interact() {
     if (finished) return;
+    if (phase === 2) {
+      showToast("Raise the periscope with Space + Up.");
+      return;
+    }
     if (gateProgress === GATES.length
       && Math.abs(player.x - DOCK_X) < 66
       && Math.abs(player.y - height * 0.5) < 54) {
@@ -586,7 +791,7 @@
 
   window.addEventListener("keyup", (event) => keys.delete(event.code));
   window.addEventListener("blur", () => keys.clear());
-  document.getElementById("restart").addEventListener("click", reset);
+  restartButton.addEventListener("click", startSecondPhase);
   window.addEventListener("resize", resize);
 
   document.querySelectorAll("[data-key]").forEach((button) => {

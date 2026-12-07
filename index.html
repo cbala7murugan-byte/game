@@ -24,7 +24,7 @@
         <div class="hud-top">
           <div class="phase-card">
             <div class="eyebrow">LEVEL 01 <span>·</span> SILENT HARBOR</div>
-            <h1>First Dive</h1>
+            <h1 id="phase-title">First Dive</h1>
             <p id="objective">Swim through the three training gates.</p>
           </div>
           <div class="radio-card" aria-live="polite">
@@ -34,7 +34,7 @@
         </div>
 
         <div class="gate-tracker" aria-label="Training gate progress">
-          <span>GATES</span>
+          <span id="tracker-label">GATES</span>
           <div class="gate-dots">
             <i id="gate-1"></i><i id="gate-2"></i><i id="gate-3"></i>
           </div>
@@ -45,11 +45,11 @@
         <div class="toast" id="toast" aria-live="polite"></div>
         <div class="complete-card" id="complete-card" hidden>
           <span class="complete-icon">✦</span>
-          <p class="eyebrow">TRAINING COMPLETE</p>
-          <h2>Harbor, we read you.</h2>
-          <p>Three gates cleared. Your first docking is logged.</p>
+          <p class="eyebrow" id="complete-eyebrow">TRAINING COMPLETE</p>
+          <h2 id="complete-title">Harbor, we read you.</h2>
+          <p id="complete-copy">Three gates cleared. Your first docking is logged.</p>
           <div class="complete-radio">RADIO: <span>…a little static, then quiet.</span></div>
-          <button id="restart" type="button">DIVE AGAIN <span>↗</span></button>
+          <button id="restart" type="button">NEXT PHASE <span>↗</span></button>
         </div>
 
         <div class="control-hint">

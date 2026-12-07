@@ -153,6 +153,7 @@ button { font: inherit; }
 }
 
 .gate-dots { display: flex; gap: 5px; }
+.gate-dots[hidden] { display: none; }
 .gate-dots i { width: 7px; height: 7px; border: 1px solid #76949f; border-radius: 50%; }
 .gate-dots i.passed { border-color: #69e2c2; background: #69e2c2; box-shadow: 0 0 9px #69e2c2; }
 .gate-tracker b { color: #d3e6e9; font-size: 9px; font-weight: 500; }
@@ -285,8 +286,8 @@ button { font: inherit; }
   .radio-title { gap: 5px; font-size: 7px; }
   .radio-state { font-size: 6px; }
   .radio-card p { margin-top: 8px; font-size: 8px; }
-  .gate-tracker { top: 100px; left: 11px; gap: 7px; padding: 7px 8px; font-size: 8px; }
-  .scan-label { top: 12px; font-size: 7px; }
+  .gate-tracker { top: 125px; left: 11px; gap: 7px; padding: 7px 8px; font-size: 8px; }
+  .scan-label { top: auto; bottom: 14px; font-size: 7px; }
   .control-hint { display: none; }
   .bottom-bar { min-height: 39px; padding: 10px 3px 3px; }
   .logline { gap: 6px; font-size: 9px; }
