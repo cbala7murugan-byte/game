@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#041522">
+    <title>Cobalt Periscope — First Dive</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Cobalt Periscope home">
+          <span class="brand-mark" aria-hidden="true">◉</span>
+          <span>COBALT <span class="brand-light">PERISCOPE</span></span>
+        </a>
+        <div class="mission-tag"><span class="live-dot"></span> TRAINING WATERS</div>
+        <div class="depth-readout"><span>DEPTH</span><strong id="depth">042 m</strong></div>
+      </header>
+
+      <section class="game-frame" aria-label="Cobalt Periscope game">
+        <canvas id="game" aria-label="Underwater submarine game. Use WASD or arrow keys to move."></canvas>
+
+        <div class="hud-top">
+          <div class="phase-card">
+            <div class="eyebrow">LEVEL 01 <span>·</span> SILENT HARBOR</div>
+            <h1>First Dive</h1>
+            <p id="objective">Swim through the three training gates.</p>
+          </div>
+          <div class="radio-card" aria-live="polite">
+            <div class="radio-title"><span class="radio-light"></span> CREW RADIO <span class="radio-state">SIGNAL LOST</span></div>
+            <p id="radio">— — — &nbsp; krrshhh &nbsp; — — —</p>
+          </div>
+        </div>
+
+        <div class="gate-tracker" aria-label="Training gate progress">
+          <span>GATES</span>
+          <div class="gate-dots">
+            <i id="gate-1"></i><i id="gate-2"></i><i id="gate-3"></i>
+          </div>
+          <b id="gate-count">0 / 3</b>
+        </div>
+
+        <div class="scan-label" id="scan-label" aria-live="polite">PERISCOPE · HOLD SPACE</div>
+        <div class="toast" id="toast" aria-live="polite"></div>
+        <div class="complete-card" id="complete-card" hidden>
+          <span class="complete-icon">✦</span>
+          <p class="eyebrow">TRAINING COMPLETE</p>
+          <h2>Harbor, we read you.</h2>
+          <p>Three gates cleared. Your first docking is logged.</p>
+          <div class="complete-radio">RADIO: <span>…a little static, then quiet.</span></div>
+          <button id="restart" type="button">DIVE AGAIN <span>↗</span></button>
+        </div>
+
+        <div class="control-hint">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> <small>MOVE</small></span>
+          <span><kbd>SPACE</kbd> <small>SCAN</small></span>
+          <span><kbd>E</kbd> <small>INTERACT</small></span>
+          <span class="locked-control"><kbd>Q</kbd> <small>SONAR · LOCKED</small></span>
+        </div>
+      </section>
+
+      <footer class="bottom-bar">
+        <div class="logline"><span class="log-icon">◌</span><span id="logline">Training beacon online. Take it slow, skipper.</span></div>
+        <div class="footer-note">A QUIET SEA. A LONG WAY HOME.</div>
+      </footer>
+
+      <nav class="mobile-controls" aria-label="Mobile game controls">
+        <div class="move-control">
+          <span class="mobile-label">MOVE</span>
+          <div class="dpad">
+            <button type="button" class="touch-key up" data-key="ArrowUp" aria-label="Move up">▲</button>
+            <button type="button" class="touch-key left" data-key="ArrowLeft" aria-label="Move left">◀</button>
+            <button type="button" class="touch-key down" data-key="ArrowDown" aria-label="Move down">▼</button>
+            <button type="button" class="touch-key right" data-key="ArrowRight" aria-label="Move right">▶</button>
+          </div>
+        </div>
+        <button type="button" class="touch-action" data-key="Space"><span>◉</span><small>SCAN</small></button>
+        <button type="button" class="touch-action" data-key="KeyE"><span>↗</span><small>INTERACT</small></button>
+        <button type="button" class="touch-action sonar-action" data-key="KeyQ"><span>⌁</span><small>SONAR</small></button>
+      </nav>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
